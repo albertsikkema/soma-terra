@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TERRA Live Editor</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+  <script>
+    // Umami page views (visits.js) and session replay (replay.js, needs visits.js first), only on the published
+    // site. Copies of the Umami server's script.js and recorder.js: refresh them with `make analytics`.
+    if (location.hostname === "albertsikkema.github.io") {
+      for (const src of ["visits.js", "replay.js"]) {
+        const s = Object.assign(document.createElement("script"), { src, async: false });
+        s.dataset.websiteId = "0d9bcdf9-8193-46cc-9971-cbeff2fe9d9f";
+        s.dataset.hostUrl = "https://analytics.test001.nl";
+        document.head.append(s);
+      }
+    }
+  </script>
+</head>
+<body>
+  <dialog id="disclaimer" class="disclaimer" aria-labelledby="disclaimer-title">
+    <form method="dialog">
+      <h2 id="disclaimer-title">Use at your own risk</h2>
+      <p>This is an unofficial, independent tool, not made or endorsed by SOMA Laboratory. It talks to TERRA
+        over SysEx based on reverse engineering and can change or overwrite presets on your instrument, or even permanently damage your instrument.</p>
+      <p>It is provided as is, without any warranty or guarantee of any kind. You use it entirely at your own
+        risk: the author accepts no liability whatsoever for any damage, data loss or other consequences of
+        using it. Back up your presets first.</p>
+      <div class="start-actions"><button type="submit" class="accent" autofocus>I understand and accept</button></div>
+    </form>
+  </dialog>
+  <header>
+    <div class="brand">TERRA <span>Live Editor · firmware V1.6–1.7</span></div>
+    <span id="live-info" class="live-info" hidden
+      title="From the live preset (bytes 24-25). FX flag = byte 24 bit 6: echo or reverb, which is which is not confirmed.">
+      <span id="live-preset" hidden>Preset <b id="live-preset-name"></b> · </span>Engine <b id="live-engine"></b> · Var <b id="live-variation"></b> · FX <b id="live-fx"></b> · Gyro <b id="live-gyro"></b>
+    </span>
+    <div class="grow"></div>
+    <button id="restore" class="icon-button" type="button" title="Restore original: send back the scale and sound from the start of this session (undo)" aria-label="Restore original">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 13a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/></svg>
+    </button>
+    <button id="read" class="icon-button" type="button" title="Read live preset" aria-label="Read live preset">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+    </button>
+    <button id="conn" class="pill" type="button" aria-label="Change connection">
+      <span class="dot"></span><span id="conn-name">Demo (synthetic preset)</span><span class="chev">▾</span>
+    </button>
+  </header>
+
+  <main>
+    <div id="stage" class="stage">
+      <div id="board" class="board"></div>
+      <div class="board-tools" aria-label="Panels">
+        <button id="scale-menu" class="tool" type="button" title="Scale: key, scale and layout"><svg viewBox="0 0 44 75" fill="currentColor" aria-hidden="true"><g transform="matrix(1.010278,0,0,1.010278,-24.38602,-0.986803)"><path d="M 39.708934,63.678683 C 39.317094,65.77065 41.499606,70.115061 45.890584,70.256984 C 51.19892,70.428558 54.590321,66.367906 53.010333,59.740875 L 45.086538,23.171517 C 44.143281,18.81826 44.851281,16.457097 45.354941,15.049945 C 46.698676,11.295749 50.055822,9.7473042 50.873134,10.949208 C 51.339763,11.635413 52.468042,14.844006 49.256275,20.590821 C 46.751378,25.072835 35.096985,30.950138 34.2417,41.468011 C 33.501282,50.614249 43.075689,57.369301 51.339266,54.71374 C 56.825686,52.950639 59.653965,44.62402 56.258057,40.328987 C 47.29624,28.994371 32.923702,46.341263 46.846564,51.0935 C 45.332604,49.90238 44.300646,48.980054 44.1085,47.852721 C 42.237755,36.876941 58.741182,39.774741 54.294493,50.18735 C 52.466001,54.469045 45.080341,55.297323 40.874269,51.477433 C 37.350853,48.277521 35.787387,42.113231 39.708327,37.687888 C 45.018831,31.694223 51.288782,26.31366 52.954064,18.108736 C 54.923313,8.4061491 48.493821,0.84188926 44.429027,10.385835 C 43.065093,13.588288 42.557016,16.803074 43.863006,22.963534 L 51.780549,60.311215 C 52.347386,62.985028 51.967911,66.664419 49.472374,68.355474 C 48.236187,69.193154 43.861784,69.769668 42.791575,67.770092"/><path transform="matrix(-1.08512,-2.036848e-2,2.036848e-2,-1.08512,90.68868,135.0572)" d="M 48.24903 64.584198 A 3.439605 3.4987047 0 1 1  41.36982,64.584198 A 3.439605 3.4987047 0 1 1  48.24903 64.584198 z"/></g></svg><span>Scale</span></button>
+        <button id="engine-menu" class="tool" type="button" title="Engine: the 32 synthesis algorithms">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v2h3v2H7l-2 2v3H3v-3H1v8h2v-3h2v3h3l2 2h8v-4h2v3h3V9h-3v3h-2V8h-6V6h3V4H7z"/></svg><span>Engine</span></button>
+        <button id="presets-menu" class="tool" type="button" title="Presets: load, save or delete">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg><span>Presets</span></button>
+      </div>
+      <div id="popover" class="popover" role="dialog" hidden></div>
+
+      <div id="engine-panel" class="engine-panel" role="dialog" aria-labelledby="engine-title" hidden>
+        <h3 id="engine-title">Engine <span class="muted">32 algorithms in 4 groups · text from the SOMA TERRA manual</span>
+          <button type="button" id="en-close" class="close" aria-label="Close">×</button></h3>
+        <div class="en-head"><div id="en-tabs" class="en-tabs" role="tablist"></div><p id="en-about" class="muted"></p></div>
+        <div class="en-body">
+          <div id="en-cards" class="en-cards"></div>
+          <div class="en-detail">
+            <div id="en-detail"></div>
+            <label class="en-low"><input type="checkbox" id="en-low" autocomplete="off">
+              <span><b>Low sample rate</b> <span class="muted">— halves the DSP clock to 22 kHz: lower, slower, bigger;
+                echo and reverb tails double</span></span></label>
+            <div class="en-actions"><span class="muted">Each click sends the engine to TERRA.</span>
+              <button type="button" id="en-done" class="accent">Done</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="presets-panel" class="engine-panel" role="dialog" aria-labelledby="presets-title" hidden>
+        <h3 id="presets-title">Presets <span id="pr-count" class="muted"></span>
+          <button type="button" id="pr-reload" class="icon-button pr-reload" title="Read the presets again" aria-label="Read the presets again">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+          <button type="button" id="pr-backup" class="pr-backup" title="Download the whole preset memory as a .smp file">Back up</button>
+          <button type="button" id="pr-import" class="pr-backup" title="Import a descriptions file saved with a backup">Import descriptions</button>
+          <input type="file" id="pr-import-file" accept=".json,application/json" hidden>
+          <button type="button" id="pr-close" class="close" aria-label="Close">×</button></h3>
+        <div class="pr-filters">
+          <input id="pr-search" type="search" placeholder="Search: key, scale, engine, words…" autocomplete="off" aria-label="Search presets">
+          <div id="pr-groups" class="en-tabs" role="group" aria-label="Engine group"></div>
+          <button type="button" id="pr-save-mode" class="pr-save-mode">Save or delete…</button>
+        </div>
+        <div id="pr-progress" class="pr-progress" hidden><div class="pr-bar"><div id="pr-fill"></div></div>
+          <span id="pr-progress-text" class="muted"></span></div>
+        <div class="pr-table-wrap">
+          <table class="pr-table"><thead><tr><th>Bank · slot</th><th>Engine</th><th>Key / scale</th><th>Description</th><th></th></tr></thead>
+            <tbody id="pr-rows"></tbody></table>
+          <p id="pr-empty" class="muted" hidden>No preset matches.</p>
+        </div>
+        <p id="pr-foot" class="muted pr-foot"></p>
+      </div>
+
+      <div id="scale-panel" class="scale-panel" role="dialog" aria-labelledby="scale-title" hidden>
+        <h3 id="scale-title">Scale <button type="button" id="sc-close" class="close" aria-label="Close">×</button></h3>
+        <div class="sc-grid">
+          <label>Key <select id="sc-key" autocomplete="off"></select></label>
+          <label>Octave <select id="sc-octave" autocomplete="off"></select></label>
+          <label class="wide">Scale <select id="sc-scale" autocomplete="off"></select></label>
+          <label class="wide">Layout <select id="sc-layout" autocomplete="off"></select></label>
+        </div>
+        <p id="sc-hint" class="hint"></p>
+        <ol id="sc-preview" class="sc-preview" aria-label="Notes per sensor"></ol>
+        <p id="sc-error" class="error" role="alert"></p>
+        <p class="hint">Every change fills the 12 sensors (fine offsets 0) and sends the scale to TERRA.</p>
+        <div class="sc-actions">
+          <button type="button" id="sc-done" class="accent">Done</button>
+        </div>
+      </div>
+
+      <div id="start" class="start-card" role="dialog" aria-labelledby="start-title">
+        <h2 id="start-title">Connect to TERRA</h2>
+        <p>Choose a connection: the editor opens and reads the live preset. Changes you make are sent as you
+          make them, only to the live preset, never a saved slot.</p>
+        <div id="card-midi" class="conn-card" role="button" tabindex="0" data-kind="midi">
+          <span class="conn-main"><b>TERRA over MIDI</b>
+            <small id="midi-hint">Chrome asks for MIDI and SysEx access the first time</small></span>
+          <div id="midi-ports" class="ports" hidden>
+            <label>In <select id="midi-in" autocomplete="off"></select></label>
+            <label>Out <select id="midi-out" autocomplete="off"></select></label>
+          </div>
+        </div>
+        <div id="card-demo" class="conn-card" role="button" tabindex="0" data-kind="demo">
+          <span class="conn-main"><b>Demo</b><small>Synthetic preset, no hardware</small></span>
+        </div>
+        <p id="start-busy" class="muted" role="status"></p>
+        <p id="start-error" class="error" role="alert"></p>
+        <div class="start-actions">
+          <button id="start-cancel" type="button" hidden>Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <p id="midi-off" class="alert warn" role="status" hidden>TERRA's MIDI output looks off: it switches off at
+      every power-up. Hold TUNE + L + H on TERRA and pick a MIDI mode (manual p. 21) to see played notes, A-D and knobs at once.</p>
+    <p id="alert" class="alert" role="alert" hidden><span id="alert-text"></span>
+      <button id="retry" class="retry" type="button" hidden>Retry</button></p>
+    <details class="log"><summary>Activity</summary>
+      <p id="status" class="status" role="status" aria-live="polite">Not read yet.</p>
+      <pre id="log"></pre>
+      <p class="fine-print">Changes are sent as you make them, to the live preset (0x7F) only; saved slots change only
+        with Save or delete. Knobs turned on TERRA are not sent back. TERRA is re-read every 1.5 s to follow changes
+        made on it. An ACK means TERRA accepted the request, not that it sounds right.</p>
+    </details>
+  </main>
+</body>
+</html>

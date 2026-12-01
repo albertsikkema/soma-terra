@@ -1,0 +1,13 @@
+# SOMA's binaries and everything derived from them stay local
+firmware/
+build/
+*.smf
+*.smp
+*.gpr
+*.rep/
+.DS_Store
+__pycache__/
+# agent plans and reviews stay local
+memories/
+.pytest_cache/
+.venv/

@@ -1,0 +1,50 @@
+name: Hardware test report
+description: Tell what worked, or didn't, on your TERRA
+labels: [hardware-report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Reports from other TERRAs are the most useful input this project gets.
+        Don't attach SOMA's firmware or preset files (.smf, .smp).
+  - type: dropdown
+    id: firmware
+    attributes:
+      label: TERRA firmware
+      description: "V1.7 has a pitch-shifter hold: dial a combination, press the lower H. If the Hold LED lights, it's V1.7."
+      options: [V1.7, V1.6, Older, Not sure]
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Browser, OS and MIDI interface
+      placeholder: Chrome 131, macOS 15, iConnectivity mioXM
+    validations:
+      required: true
+  - type: checkboxes
+    id: tested
+    attributes:
+      label: What you tried
+      options:
+        - label: Connect and read the live preset
+        - label: Edit notes or the scale menu
+        - label: Change the engine
+        - label: Turn knobs (in the editor or on TERRA)
+        - label: Read the preset list
+        - label: Load a preset from the list
+        - label: Save or delete a slot
+        - label: Back up (.smp download)
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened
+      description: What worked, what didn't, what you heard. Anything that differs from the README is especially useful.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Activity log
+      description: From the editor's Activity section, under the board.
+      render: text

@@ -6,6 +6,9 @@ Tools for the SOMA Laboratory TERRA, firmware V1.7: SysEx and preset codecs
 ![The Chrome editor: the TERRA board with played sensors lit](docs/screenshots/board.png)
 
 Not affiliated with or endorsed by SOMA Laboratory; see [Credits](#credits).
+Developers: start at [Development](#development). Test reports and bugs are
+welcome, code pull requests are not accepted for now: see
+[Contributing](#contributing).
 
 ## Quick start for TERRA owners
 
@@ -41,6 +44,12 @@ not support it.
 
 Run it locally instead: `make run` (or `python3 -m http.server --directory
 web 8000`), then open <http://localhost:8000>. `make test` runs all tests.
+
+The published page counts visits with a self-hosted
+[Umami](https://umami.is) (no cookies) and records a sample of visits
+(15%) as session replays. Replays mask what you type into fields, but
+show page text, including saved preset descriptions. A local copy sends
+nothing.
 
 ## Live-preset editor
 
@@ -341,7 +350,7 @@ you play (`web/live.js`):
   - **No reply:** following stops, and Read starts it again.
 
 ```bash
-cd web && node --test                    # 73 tests: codecs, session, board, live input, scales, engines, presets
+cd web && node --test                    # codecs, session, board, live input, scales, engines, presets, descriptions
 uv run python -m tools.make_vectors      # after changing terra/*.py: regenerate web/vectors.json
 ```
 
@@ -447,7 +456,7 @@ Record per step: ACK/NAK/timeout, the read-back value, and what you heard.
 | Smoke test steps 1-6: read, sensor +1 semitone (ACK, heard, read-back), restore, FX Mix apply/restore, edit not saved after reload/power-cycle | one physical TERRA, 2026-12-01, run by the owner | **passed** |
 | Note number TERRA sends vs stored raw value | one physical TERRA, pitch-shifter `0x000`, MIDI Monitor | **sent = raw + 12** (raw 60 sent as note 72; 12 sensors' names match) |
 | Other knobs, knob pickup after a SysEx write, presets with a pitch-shifter index | physical TERRA | not run |
-| Chrome editor: JS codecs and session vs Python | `node --test`, vectors from the Python codecs | 40 passed |
+| Chrome editor: JS codecs and session vs Python | `node --test`, vectors from the Python codecs | 82 passed |
 | Chrome editor in demo mode: disabled before read, knob/stepper edits send nothing, apply, invalid input blocked, NAK, partial restore, only `7F/7F` | headless Chromium (Playwright) in the VM | passed |
 | Chrome editor: Web MIDI permission | headless Chromium | refusal is reported and the demo stays usable; granting needs real Chrome |
 | Chrome editor on a physical TERRA (read, apply, restore) | Chrome on the Mac, owner | works (reported 2026-12-01; steps not itemised) |
@@ -460,9 +469,67 @@ Record per step: ACK/NAK/timeout, the read-back value, and what you heard.
 | Editor on V1.7: connect, 69 presets read, bank 1 empty after the move, L + A recognised as preset 2 · 1 | owner's TERRA, Chrome, 2026-12-01 | **passed** |
 | Saving the live preset to a slot (backup via Read Dump, fresh read, Write Preset, identical read-back) | owner's TERRA, V1.7, 2026-12-01 | **passed**: preset 2 · 8 saved to 1 · 1, list 69 → 70 used |
 
-Out of scope: EEPROM/slot writes, bank management, MIDI clock, Push
-integration, firmware flashing. SOMA's binaries stay out of the repository
-(`.gitignore`).
+Out of scope: MIDI clock, Push integration, firmware flashing. Slot writes
+happen only through *Save* and *Delete* in the Chrome editor's preset list.
+SOMA's binaries stay out of the repository (`.gitignore`).
+
+## Development
+
+```text
+terra/        Python: SOMA container, SysEx and preset codecs (sysex.py, preset.py, container.py, smp.py),
+              editor logic (editor.py), demo device, Tk app (app.py)
+web/          the Chrome editor, plain ES modules, no build step; terra.js and session.js port terra/*.py
+  test/       node --test; vectors.json holds bytes from the Python codecs that the JS must reproduce
+tests/        pytest for terra/ and tools/
+tools/        preset mover, test-vector generator, firmware-analysis scripts (below)
+notes/        reverse-engineering notes: preset record layout, firmware symbols and addresses
+```
+
+Setup: Node 24 and [uv](https://docs.astral.sh/uv/). `make test` runs both
+suites; `make run` serves `web/`. CI (`.github/workflows/pages.yml`) runs the
+web tests and publishes `web/` to GitHub Pages on every push to `main`.
+
+- **Python first, then JS.** The codecs are defined in `terra/`; the web
+  editor ports them. After changing `terra/*.py`, run
+  `uv run python -m tools.make_vectors` and make the JS tests pass again.
+- **Live preset only.** Edits go to `7F/7F`; slot writes exist only behind
+  the preset list's confirmations (see [Why the target is always
+  `0x7F`](#why-the-target-is-always-0x7f)).
+- **Hardware claims** in this README say what was tested, on which firmware
+  and how. Keep it that way: unconfirmed stays unconfirmed.
+- **Analytics:** `web/visits.js` and `web/replay.js` are copies of the Umami
+  server's scripts, loaded only on the published site. `make analytics`
+  refreshes them.
+
+### Firmware analysis
+
+The analysis needs SOMA's own files, which are not in this repository:
+download firmware V1.7 (`TERRA_V1.7.smf`) and the factory presets
+(`TERRA_0.smp`) from SOMA's TERRA page (<https://somasynths.com>) and put them
+in `firmware/`. Derived files go to `build/`; both folders stay out of git.
+
+```bash
+uv run python unpack.py firmware/TERRA_V1.7.smf build/app.bin                      # check the CRC, write the image
+uv run --no-project --with unicorn python tools/scatterload.py build/app.bin build/ram  # RAM the startup code initialises
+tools/analyze.sh                     # headless Ghidra: decompile to build/decomp/ (needs Ghidra and the SVD below)
+uv run --no-project --with unicorn python tools/preset_probe.py                    # which RAM each preset bit drives
+```
+
+`analyze.sh` labels peripheral registers from ST's STM32H743 SVD file at
+`build/STM32H743.svd` (or `SVD=path`), for example from
+[modm-io/cmsis-svd-stm32](https://github.com/modm-io/cmsis-svd-stm32)
+(`stm32h7/STM32H743.svd`). The analysis here used SVD version 1.3; whether a
+newer one changes any labels is untested.
+
+The notes refer to firmware addresses in that image; `notes/symbols.md` lists
+the names used here.
+
+## Contributing
+
+Reports are welcome, code pull requests are not accepted for now. Most
+useful are test reports from other TERRAs: firmware version, what you
+tried, what happened. Use the issue forms; see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 

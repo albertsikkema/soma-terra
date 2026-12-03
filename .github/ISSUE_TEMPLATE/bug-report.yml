@@ -1,0 +1,38 @@
+name: Bug report
+description: Something in the editor or the tools doesn't work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Don't attach SOMA's firmware or preset files (.smf, .smp).
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      placeholder: Published web editor, local web editor, Python editor, tools/move_presets.py, ...
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Browser/OS, TERRA firmware (or Demo)
+      placeholder: Chrome 131 on Windows 11, TERRA V1.7
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Steps, expected and actual result
+      value: |
+        1.
+        2.
+
+        Expected:
+        Actual:
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Activity log or error output
+      render: text
